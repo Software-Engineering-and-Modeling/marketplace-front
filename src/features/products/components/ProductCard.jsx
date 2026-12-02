@@ -16,8 +16,10 @@ export function ProductCard({ product, onAdd }) {
 
   return (
     <article className={styles.card}>
+      {product.image && <img className={styles.image} src={product.image} alt={product.name} loading="lazy" /> }
       {product.category && <span className={styles.category}>{product.category}</span>}
       <h3 className={styles.name}>{product.name}</h3>
+      {product.description && <p className={styles.description}>{product.description}</p>}
       <p className={styles.price}>{currency.format(product.price)}</p>
       {onAdd && (
         <div className={styles.footer}>

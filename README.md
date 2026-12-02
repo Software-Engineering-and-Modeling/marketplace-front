@@ -14,7 +14,7 @@ npm run format        # prettier
 npm test              # vitest
 ```
 
-Copie `.env.example` para `.env` e ajuste `VITE_API_URL`.
+Por padrão, o catálogo usa produtos de demonstração. Para conectar o backend, copie `.env.example` para `.env`, configure `VITE_API_URL` e defina `VITE_USE_MOCK=false`. As imagens do catálogo de demonstração são ilustrações locais.
 
 ## Estrutura
 
