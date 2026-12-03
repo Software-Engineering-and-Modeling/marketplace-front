@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { productsApi } from './api'
 
 export const productKeys = {
@@ -11,6 +11,8 @@ export function useProducts(params = {}) {
   return useQuery({
     queryKey: productKeys.list(params),
     queryFn: () => productsApi.list(params),
+    // mantém a lista anterior na tela enquanto os filtros novos carregam
+    placeholderData: keepPreviousData,
   })
 }
 
