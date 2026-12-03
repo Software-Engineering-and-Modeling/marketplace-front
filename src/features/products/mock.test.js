@@ -21,6 +21,12 @@ describe('filterProducts', () => {
     expect(filterProducts(list, { sort: 'price-desc' }).map((p) => p.id)).toEqual([2, 3, 1])
   })
 
+  it('busca por descrição e múltiplos termos', () => {
+    const items = [{ ...list[0], description: 'Algodão confortável' }]
+    expect(filterProducts(items, { q: 'camiseta algodao' })).toHaveLength(1)
+    expect(filterProducts(items, { q: 'camiseta couro' })).toHaveLength(0)
+  })
+
   it('sem filtros devolve tudo', () => {
     expect(filterProducts(list)).toHaveLength(3)
   })
