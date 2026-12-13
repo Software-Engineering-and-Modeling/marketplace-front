@@ -1,6 +1,10 @@
-import { useState, useMemo } from 'react'
+import { Fragment, useState, useMemo } from 'react'
 import { Link } from 'react-router'
+import { RequireAuth } from '@/features/auth/components/RequireAuth'
+import { useAuth } from '@/features/auth/useAuth'
 import { useCart } from '@/features/cart/useCart'
+import { ordersApi } from '@/features/orders/api'
+import { getErrorMessage } from '@/lib/http'
 import './checkout.css'
 
 /* ---------- utilidades ---------- */
@@ -79,7 +83,6 @@ const brand = (n) => {
   if (/^(636|606|50)/.test(n)) return 'Elo'
   return ''
 }
-const rnd = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join('')
 
 /* ---------- dados ---------- */
 const FRETES = {
@@ -190,51 +193,34 @@ function Summary({ itens, setQty, cupom, aplicarCupom, calc }) {
   )
 }
 
-function Sucesso({ pedido, form, metodo, parcelas }) {
-  const [copiado, setCopiado] = useState(false)
-  const copiar = async (t) => {
-    try {
-      await navigator.clipboard.writeText(t)
-      setCopiado(true)
-      setTimeout(() => setCopiado(false), 2000)
-    } catch {}
-  }
+// Confirmação com os dados devolvidos pelo back (POST /pedidos)
+function Sucesso({ pedido, form, metodo }) {
   return (
-    <div className="card">
+    <div className="card" data-testid="order-success">
       <div className="ok" aria-hidden="true">
         ✓
       </div>
-      <h2>{metodo === 'card' ? 'Pagamento aprovado' : 'Pedido recebido'}</h2>
-      <p>
-        Pedido <b>#{pedido.id}</b>. Enviamos os detalhes para <b>{form.email}</b>.
+      <h2>Pedido confirmado</h2>
+      <p role="status">
+        Pedido <b data-testid="order-number">#{pedido.id}</b> registrado
+        {pedido.createdAt ? ' em ' + new Date(pedido.createdAt).toLocaleString('pt-BR') : ''}. O
+        estoque já foi reservado.
       </p>
-      {metodo === 'pix' && (
-        <div>
-          <p>Pague com Pix copia e cola em até 30 minutos:</p>
-          <div className="code">{pedido.codigo}</div>
-          <button className="p" onClick={() => copiar(pedido.codigo)}>
-            {copiado ? 'Código copiado' : 'Copiar código Pix'}
-          </button>
-        </div>
-      )}
-      {metodo === 'boleto' && (
-        <div>
-          <p>
-            Pague até <b>{pedido.venc}</b>. O pedido é liberado após a compensação (até 2 dias
-            úteis).
-          </p>
-          <div className="code">{pedido.codigo}</div>
-          <button className="p" onClick={() => copiar(pedido.codigo)}>
-            {copiado ? 'Linha copiada' : 'Copiar linha digitável'}
-          </button>
-        </div>
-      )}
-      {metodo === 'card' && (
-        <p>
-          Cobrado em {parcelas}x de {brl(pedido.total / parcelas)} no cartão final{' '}
-          <b>{pedido.final}</b>.
-        </p>
-      )}
+      <h3>Itens</h3>
+      <dl>
+        {pedido.items.map((item) => (
+          <Fragment key={item.productId}>
+            <dt>
+              {item.qty}x {item.name}
+            </dt>
+            <dd>{brl(item.subtotal)}</dd>
+          </Fragment>
+        ))}
+        <dt>Total dos produtos</dt>
+        <dd>
+          <b>{brl(pedido.total)}</b>
+        </dd>
+      </dl>
       <h3>Entrega</h3>
       <dl>
         <dt>Endereço</dt>
@@ -244,20 +230,31 @@ function Sucesso({ pedido, form, metodo, parcelas }) {
         </dd>
         <dt>Prazo</dt>
         <dd>{pedido.prazo}</dd>
-        <dt>Total</dt>
-        <dd>{brl(pedido.total)}</dd>
+        <dt>Pagamento escolhido</dt>
+        <dd>{{ pix: 'Pix', card: 'Cartão de crédito', boleto: 'Boleto bancário' }[metodo]}</dd>
       </dl>
       <p className="hint">
-        Demonstração: nenhum pagamento real é processado e os códigos são fictícios.
+        Demonstração: frete, cupom e forma de pagamento são apenas ilustrativos. Nenhum pagamento é
+        cobrado e nenhum dado de cartão é enviado.
       </p>
+      <Link to="/">Continuar comprando</Link>
     </div>
   )
 }
 
 export default function Checkout() {
+  return (
+    <RequireAuth>
+      <CheckoutFlow />
+    </RequireAuth>
+  )
+}
+
+function CheckoutFlow() {
   const [step, setStep] = useState(0)
   const [tried, setTried] = useState(false)
   const { items: itens, setQty: setCartQty, clear: clearCart } = useCart()
+  const { user } = useAuth()
   const [cupom, setCupom] = useState('')
   const [freteK, setFreteK] = useState('eco')
   const [metodo, setMetodo] = useState('pix')
@@ -266,8 +263,8 @@ export default function Checkout() {
   const [falha, setFalha] = useState('')
   const [pedido, setPedido] = useState(null)
   const [f, setF] = useState({
-    nome: '',
-    email: '',
+    nome: user?.nome ?? '',
+    email: user?.email ?? '',
     tel: '',
     cpf: '',
     cep: '',
@@ -326,38 +323,21 @@ export default function Checkout() {
     setStep((s) => s - 1)
   }
 
-  /* Troque este setTimeout pela chamada ao seu backend / gateway de pagamento */
-  const pagar = () => {
+  // Cria o pedido no back: ele valida e debita o estoque. Não há gateway de pagamento,
+  // então nada do formulário de pagamento é enviado (só os itens do carrinho).
+  const pagar = async () => {
     setBusy(true)
     setFalha('')
-    setTimeout(() => {
-      if (metodo === 'card' && f.ccvv === '000') {
-        setBusy(false)
-        setFalha('Cartão recusado pelo banco. Tente outro cartão ou pague com Pix.')
-        return
-      }
-      const venc = new Date(Date.now() + 3 * 864e5).toLocaleDateString('pt-BR')
-      setPedido({
-        id: rnd(6),
-        venc,
-        final: dg(f.cnum).slice(-4),
-        prazo: FRETES[freteK].d,
-        total: calc.total,
-        codigo:
-          metodo === 'pix'
-            ? '00020126580014br.gov.bcb.pix0136' +
-              rnd(8) +
-              '-4f21-9c3b-' +
-              rnd(12) +
-              '5204000053039865406' +
-              calc.total.toFixed(2) +
-              '5802BR5911MARKETPLACE6009ARACAJU62070503***6304' +
-              rnd(4)
-            : `${rnd(5)}.${rnd(5)} ${rnd(5)}.${rnd(6)} ${rnd(5)}.${rnd(6)} ${rnd(1)} ${rnd(14)}`,
-      })
+    try {
+      const criado = await ordersApi.create(itens)
+      setPedido({ ...criado, prazo: FRETES[freteK].d })
       clearCart()
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (error) {
+      setFalha(getErrorMessage(error, 'Não foi possível registrar o pedido. Tente novamente.'))
+    } finally {
       setBusy(false)
-    }, 1400)
+    }
   }
 
   const labelMetodo = {
@@ -400,7 +380,7 @@ export default function Checkout() {
         <div className="grid">
           <main>
             {pedido ? (
-              <Sucesso pedido={pedido} form={f} metodo={metodo} parcelas={parcelas} />
+              <Sucesso pedido={pedido} form={f} metodo={metodo} />
             ) : (
               <>
                 <div className="steps" aria-label="Etapas">
@@ -574,7 +554,7 @@ export default function Checkout() {
                             </Field>
                           </div>
                           <div className="hint">
-                            Demonstração: para simular uma recusa do banco, use o CVV 000.
+                            Demonstração: os dados do cartão não são enviados nem cobrados.
                           </div>
                         </>
                       )}
@@ -614,8 +594,14 @@ export default function Checkout() {
                         Continuar
                       </button>
                     ) : (
-                      <button className="p" onClick={pagar} disabled={busy || !itens.length}>
-                        {busy ? 'Processando…' : 'Pagar ' + brl(calc.total)}
+                      <button
+                        className="p"
+                        onClick={pagar}
+                        disabled={busy || !itens.length}
+                        aria-busy={busy}
+                        data-testid="checkout-submit"
+                      >
+                        {busy ? 'Enviando pedido…' : 'Confirmar pedido · ' + brl(calc.total)}
                       </button>
                     )}
                   </div>
@@ -628,13 +614,15 @@ export default function Checkout() {
               </>
             )}
           </main>
-          <Summary
-            itens={itens}
-            setQty={setQty}
-            cupom={cupom}
-            aplicarCupom={aplicarCupom}
-            calc={calc}
-          />
+          {!pedido && (
+            <Summary
+              itens={itens}
+              setQty={setQty}
+              cupom={cupom}
+              aplicarCupom={aplicarCupom}
+              calc={calc}
+            />
+          )}
         </div>
       </div>
     </div>

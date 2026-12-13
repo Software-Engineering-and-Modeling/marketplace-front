@@ -33,3 +33,33 @@
 .footer button {
   width: 100%;
 }
+
+.highlighted {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.description {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+}
+
+.own {
+  margin: 0;
+  padding: 8px 0;
+  text-align: center;
+  font-size: 0.9rem;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+}

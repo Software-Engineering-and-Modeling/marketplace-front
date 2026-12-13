@@ -14,7 +14,17 @@ npm run format        # prettier
 npm test              # vitest
 ```
 
-Copie `.env.example` para `.env` e ajuste `VITE_API_URL`.
+Copie `.env.example` para `.env`. Por padrão o front chama `/api/...` e o proxy do Vite
+(`vite.config.js`) repassa para o back Spring Boot em `http://localhost:8080`, sem o prefixo `/api`.
+Com `VITE_USE_MOCK=true` o app roda sem back, com dados em memória.
+
+## Fluxo integrado ao back
+
+- `/cadastro` → `POST /usuarios`; `/login` → `POST /auth/login` (JWT guardado em `localStorage`).
+- `/produtos/novo` (exige login) → `POST /produtos`.
+- `/checkout` (exige login) → `POST /pedidos` com os itens do carrinho. Não há gateway de pagamento:
+  frete, cupom e pagamento são só ilustrativos.
+- O back não deixa o vendedor comprar o próprio produto: use outra conta para comprar.
 
 ## Estrutura
 

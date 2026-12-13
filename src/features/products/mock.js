@@ -53,4 +53,10 @@ export const mockProductsApi = {
     await delay(150)
     return PRODUCTS.find((product) => String(product.id) === String(id)) ?? null
   },
+  create: async ({ name, description, price, stock }) => {
+    await delay(300)
+    const product = { id: PRODUCTS.length + 1, name, description, price, stock }
+    PRODUCTS.push(product)
+    return product
+  },
 }

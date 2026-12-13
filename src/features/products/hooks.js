@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { productsApi } from './api'
 
 export const productKeys = {
@@ -21,5 +21,14 @@ export function useProduct(id) {
     queryKey: productKeys.detail(id),
     queryFn: () => productsApi.getById(id),
     enabled: Boolean(id),
+  })
+}
+
+export function useCreateProduct() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input) => productsApi.create(input),
+    // o produto novo aparece na lista sem recarregar a página
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: productKeys.all }),
   })
 }

@@ -7,7 +7,7 @@ function commitOnEnter(event) {
   if (event.key === 'Enter') event.currentTarget.blur()
 }
 
-export function ProductFilters({ filters, onChange, onClear }) {
+export function ProductFilters({ filters, onChange, onClear, categories = CATEGORIES }) {
   const [query, setQuery] = useState(filters.q ?? '')
   const hasFilters = Object.keys(filters).length > 0
 
@@ -35,27 +35,29 @@ export function ProductFilters({ filters, onChange, onClear }) {
         onChange={(event) => setQuery(event.target.value)}
       />
 
-      <div className={styles.chips} role="group" aria-label="Categoria">
-        <button
-          type="button"
-          className={`${styles.chip} ${filters.category ? '' : styles.active}`}
-          aria-pressed={!filters.category}
-          onClick={() => onChange('category', '')}
-        >
-          Todas
-        </button>
-        {CATEGORIES.map((category) => (
+      {categories.length > 0 && (
+        <div className={styles.chips} role="group" aria-label="Categoria">
           <button
-            key={category}
             type="button"
-            className={`${styles.chip} ${filters.category === category ? styles.active : ''}`}
-            aria-pressed={filters.category === category}
-            onClick={() => onChange('category', category)}
+            className={`${styles.chip} ${filters.category ? '' : styles.active}`}
+            aria-pressed={!filters.category}
+            onClick={() => onChange('category', '')}
           >
-            {category}
+            Todas
           </button>
-        ))}
-      </div>
+          {categories.map((category) => (
+            <button
+              key={category}
+              type="button"
+              className={`${styles.chip} ${filters.category === category ? styles.active : ''}`}
+              aria-pressed={filters.category === category}
+              onClick={() => onChange('category', category)}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className={styles.row}>
         <label className={styles.field}>
